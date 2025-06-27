@@ -1,0 +1,36 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  margin: 0;
+  min-width: 100vw; /* Ensure body takes full width */
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.card {
+  @apply transition-all duration-300 ease-in-out;
+}
+
+.card:hover {
+  @apply transform scale-105;
+}
+
+.card.matched {
+  @apply bg-green-100 text-green-800 cursor-default;
+}
+
+.card.selected {
+  @apply bg-blue-100 text-blue-800 transform scale-105;
+}

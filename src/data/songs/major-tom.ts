@@ -1,0 +1,53 @@
+import type { SongLyrics } from "./types";
+
+const majorTom: SongLyrics = {
+  id: "major-tom",
+  title: "Major Tom (Völlig losgelöst)",
+  pairs: [
+    { german: "Gründlich durchgecheckt steht sie da", english: "There it is, thoroughly checked" },
+    { german: "Und wartet auf den Start, alles klar", english: "And waits for the start, all clear" },
+    { german: "Experten streiten sich um ein paar Daten", english: "Experts argue about some data" },
+    { german: "Die Crew hat da noch ein paar Fragen", english: "The crew still has a few questions" },
+    { german: "Doch der Countdown läuft", english: "But the countdown is on" },
+    { german: "Effektivität bestimmt das Handeln", english: "Effectiveness determines actions" },
+    { german: "Man verlässt sich blind auf den andern", english: "You rely blindly on the other person" },
+    { german: "Jeder weiß genau, was von ihm abhängt", english: "Everyone knows exactly what depends on them" },
+    { german: "Jeder ist im Stress", english: "Everyone is stressed" },
+    { german: "Doch Major Tom macht einen Scherz", english: "But Major Tom is joking" },
+    { german: "Dann hebt er ab und", english: "Then he takes off and" },
+    { german: "Völlig losgelöst von der Erde", english: "Completely detached from the earth" },
+    { german: "Schwebt das Raumschiff völlig schwerelos", english: "The spaceship floats completely weightless" },
+    { german: "Die Erdanziehungskraft ist überwunden", english: "The earth's gravity has been overcome" },
+    { german: "Alles läuft perfekt, schon seit Stunden", english: "Everything has been going perfectly for hours" },
+    { german: "Wissenschaftliche Experimente", english: "Scientific experiments" },
+    { german: "Doch was nützen die am Ende?", english: "But what use are they in the end?" },
+    { german: "Denkt sich Major Tom", english: "Major Tom thinks" },
+    { german: "Im Kontrollzentrum, da wird man panisch", english: "In the control center, you start to panic" },
+    { german: "Der Kurs der Kapsel, der stimmt ja gar nicht", english: "The price of the capsule is not correct at all" },
+    { german: "Hallo Major Tom, können Sie hören?", english: "Hello Major Tom, can you hear?" },
+    { german: "Woll'n Sie das Projekt denn so zerstören?", english: "Do you want to destroy the project like that?" },
+    { german: "Doch er kann nichts hör'n", english: "But he can't hear anything" },
+    { german: "Er schwebt weiter", english: "He keeps floating" },
+    { german: "Völlig losgelöst von der Erde", english: "Completely detached from the earth" },
+    { german: "Schwebt das Raumschiff völlig schwerelos", english: "The spaceship floats completely weightless" },
+    { german: "Die Erde schimmert blau, sein letzter Funk kommt", english: "The earth shimmers blue, its last spark comes" },
+    { german: "Grüßt mir meine Frau, und er verstummt", english: "Greetings to me, my wife, and he falls silent" },
+    { german: "Unten trauern noch die Egoisten", english: "The egoists are still mourning below" },
+    { german: "Major Tom denkt sich: Wenn die wüssten", english: "Major Tom thinks to himself: If only they knew" },
+    { german: "Mich führt hier ein Licht durch das All", english: "A light guides me through space" },
+    { german: "Das kennt ihr noch nicht, ich komme bald", english: "You don't know this yet, I'll be there soon" },
+    { german: "Mir wird kalt", english: "I'm getting cold" },
+    { german: "Völlig losgelöst von der Erde", english: "Completely detached from the earth" },
+    { german: "Schwebt das Raumschiff schwerelos", english: "The spaceship floats weightlessly" },
+    { german: "Völlig losgelöst von der Erde", english: "Completely detached from the earth" },
+    { german: "Schwebt das Raumschiff schwerelos", english: "The spaceship floats weightlessly" },
+    { german: "Völlig losgelöst von der Erde", english: "Completely detached from the earth" },
+    { german: "Schwebt das Raumschiff völlig schwerelos", english: "The spaceship floats completely weightless" },
+    { german: "Los", english: "Go" },
+    { german: "Los", english: "Go" },
+    { german: "Los", english: "Go" },
+    { german: "Los", english: "Go" }
+  ]
+};
+
+export default majorTom; 
