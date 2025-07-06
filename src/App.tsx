@@ -4,7 +4,7 @@ import { TypingGame } from './components/TypingGame';
 import { useState } from 'react';
 import { LyricsGame } from './components/LyricsGame';
 import { LyricsViewer } from './components/LyricsViewer';
-import { SongCollection } from './components/SongCollection';
+import { SongThemes } from './components/SongThemes';
 
 const theme = createTheme({
   palette: {
@@ -21,7 +21,7 @@ const theme = createTheme({
 });
 
 function App() {
-  const [game, setGame] = useState<'menu' | 'vocab' | 'typing' | 'lyrics' | 'lyrics-viewer' | 'song-collection'>('menu');
+  const [game, setGame] = useState<'menu' | 'vocab' | 'typing' | 'lyrics' | 'lyrics-viewer' | 'song-themes'>('menu');
 
   return (
     <ThemeProvider theme={theme}>
@@ -36,7 +36,7 @@ function App() {
           </Typography>
           
           <Button variant="contained" size="large" sx={{ m: 2 }} onClick={() => setGame('vocab')}>
-            Vocabulary Matching Game
+            Word Match
           </Button>
           <Button variant="contained" size="large" sx={{ m: 2 }} onClick={() => setGame('typing')}>
             Typing Game
@@ -47,8 +47,8 @@ function App() {
           <Button variant="contained" size="large" sx={{ m: 2 }} onClick={() => setGame('lyrics-viewer')}>
             Lyrics Viewer
           </Button>
-          <Button variant="contained" size="large" sx={{ m: 2 }} onClick={() => setGame('song-collection')}>
-            Song Collection
+          <Button variant="contained" size="large" sx={{ m: 2 }} onClick={() => setGame('song-themes')}>
+            Song Themes
           </Button>
         </Box>
       )}
@@ -84,8 +84,8 @@ function App() {
           <LyricsViewer />
         </>
       )}
-      {game === 'song-collection' && (
-        <SongCollection onBack={() => setGame('menu')} />
+      {game === 'song-themes' && (
+        <SongThemes onBack={() => setGame('menu')} />
       )}
     </ThemeProvider>
   );

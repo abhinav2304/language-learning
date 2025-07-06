@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Box, Button, Typography, Grid, Card, CardContent, styled } from '@mui/material';
-import { vocabularySets } from '../data/vocabulary';
-import type { VocabularyPair } from '../data/vocabulary';
+import { Box, Button, Typography, Card, CardContent, styled } from '@mui/material';
+import { loadAllVocabularies, type SongVocabulary, type VocabularyPair } from '../data/vocabulary';
+
+const PAIRS_PER_PAGE = 5;
 
 // Simple shuffle function
 const shuffleArray = <T extends any[]>(array: T): T => {
@@ -52,110 +53,92 @@ const EnglishText = styled(Typography)(({ theme }) => ({
 }));
 
 export const VocabularyGame = () => {
-  const [currentSetIndex, setCurrentSetIndex] = useState(0);
+  const [currentPage, setCurrentPage] = useState(0);
   const [gameStarted, setGameStarted] = useState(false);
   const [selectedCards, setSelectedCards] = useState<number[]>([]);
   const [matchedPairs, setMatchedPairs] = useState<number[]>([]);
-  const [score, setScore] = useState(0);
   const [cards, setCards] = useState<Array<{ id: number; pairId: number; text: string; type: 'german' | 'english' }>>([]);
+  const [songIndex, setSongIndex] = useState(0);
+  const [allVocabularies, setAllVocabularies] = useState<SongVocabulary[]>([]);
+
+  useEffect(() => {
+    setAllVocabularies(loadAllVocabularies());
+  }, []);
+
+  const vocabulary = allVocabularies[songIndex]?.vocabulary || [];
+  const songTitle = allVocabularies[songIndex]?.title || '';
 
   useEffect(() => {
     if (gameStarted) {
       initializeCards();
     }
-  }, [gameStarted, currentSetIndex]);
+  }, [gameStarted, currentPage, songIndex, allVocabularies]);
 
   const initializeCards = () => {
-    const currentSet = vocabularySets[currentSetIndex];
-    
-    // Create separate German and English card lists with unique IDs and a common pairId
-    let germanCards = currentSet.pairs.map((pair, index) => ({
-      id: index * 2, // Unique ID for this card
-      pairId: index, // Common ID to link German and English pair
+    const start = currentPage * PAIRS_PER_PAGE;
+    const end = start + PAIRS_PER_PAGE;
+    const pairs = vocabulary.slice(start, end);
+    let germanCards = pairs.map((pair, index) => ({
+      id: index * 2,
+      pairId: index,
       text: pair.german,
       type: 'german' as const,
     }));
-
-    let englishCards = currentSet.pairs.map((pair, index) => ({
-      id: index * 2 + 1, // Unique ID for this card
-      pairId: index, // Common ID to link German and English pair
+    let englishCards = pairs.map((pair, index) => ({
+      id: index * 2 + 1,
+      pairId: index,
       text: pair.english,
       type: 'english' as const,
     }));
-
-    // Shuffle each list independently
     germanCards = shuffleArray(germanCards);
     englishCards = shuffleArray(englishCards);
-
-    // Interleave them for a 2-column grid display (German | English | German | English ...)
     const newCards: typeof cards = [];
     for (let i = 0; i < germanCards.length; i++) {
       newCards.push(germanCards[i]);
       newCards.push(englishCards[i]);
     }
-
     setCards(newCards);
     setSelectedCards([]);
     setMatchedPairs([]);
   };
 
   const handleCardClick = (cardId: number) => {
-    console.log(`Card clicked: ${cardId}`);
-    console.log(`Currently selected cards: ${selectedCards}`);
-
     if (selectedCards.length === 2 || matchedPairs.includes(cardId)) {
-      console.log("Ignored click: Already two selected or card matched.");
       return;
     }
-
     const newSelectedCards = [...selectedCards, cardId];
     setSelectedCards(newSelectedCards);
-    console.log(`New selected cards: ${newSelectedCards}`);
-
     if (newSelectedCards.length === 2) {
       const [firstCardId, secondCardId] = newSelectedCards;
       const firstCard = cards.find(card => card.id === firstCardId);
       const secondCard = cards.find(card => card.id === secondCardId);
-
-      console.log("Two cards selected:", { firstCard, secondCard });
-
-      // Check if they are a valid German-English pair with matching pairId
-      if (firstCard && secondCard && 
-          (firstCard.type !== secondCard.type) && 
-          (firstCard.pairId === secondCard.pairId)) {
-        console.log("Match found!");
+      if (firstCard && secondCard && (firstCard.type !== secondCard.type) && (firstCard.pairId === secondCard.pairId)) {
         setMatchedPairs(prev => [...prev, firstCardId, secondCardId]);
-        setScore(prev => prev + 1);
-        // Add a small delay to show the selected state before clearing
         setTimeout(() => {
           setSelectedCards([]);
-          console.log("Selected cards cleared after match.");
-        }, 300); 
+        }, 300);
       } else {
-        console.log("No match.");
         setTimeout(() => {
           setSelectedCards([]);
-          console.log("Selected cards cleared after no match.");
-        }, 200); // Shorter delay for incorrect matches
+        }, 200);
       }
     }
   };
 
   const handleStartGame = () => {
     setGameStarted(true);
-    setScore(0);
-    setCurrentSetIndex(0);
+    setCurrentPage(0);
   };
 
-  const handleNextSet = () => {
-    if (currentSetIndex < vocabularySets.length - 1) {
-      setCurrentSetIndex(currentSetIndex + 1);
+  const handleNextPage = () => {
+    if ((currentPage + 1) * PAIRS_PER_PAGE < vocabulary.length) {
+      setCurrentPage(currentPage + 1);
     }
   };
 
-  const handlePreviousSet = () => {
-    if (currentSetIndex > 0) {
-      setCurrentSetIndex(currentSetIndex - 1);
+  const handlePreviousPage = () => {
+    if (currentPage > 0) {
+      setCurrentPage(currentPage - 1);
     }
   };
 
@@ -163,42 +146,48 @@ export const VocabularyGame = () => {
     return (
       <Box sx={{ textAlign: 'center', mt: 4 }}>
         <Typography variant="h4" gutterBottom>
-          German Vocabulary Matching Game
+          Word Match
         </Typography>
+        <Box sx={{ mt: 2, mb: 2 }}>
+          {allVocabularies.map((v, idx) => (
+            <Button
+              key={v.title}
+              variant={songIndex === idx ? 'contained' : 'outlined'}
+              onClick={() => setSongIndex(idx)}
+              sx={{ m: 1 }}
+            >
+              {v.title}
+            </Button>
+          ))}
+        </Box>
         <Button 
           variant="contained" 
           size="large" 
           onClick={handleStartGame}
           sx={{ mt: 2 }}
         >
-          Start Learning Words
+          Start Word Match
         </Button>
       </Box>
     );
   }
 
+  const totalPages = Math.ceil(vocabulary.length / PAIRS_PER_PAGE);
+
   return (
     <Box sx={{ maxWidth: 800, margin: '0 auto', p: 2 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
-        <Button 
-          variant="outlined" 
-          onClick={handlePreviousSet}
-          disabled={currentSetIndex === 0}
-        >
-          Previous Set
+      <Typography variant="h5" sx={{ mb: 2, textAlign: 'center' }}>{songTitle}</Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
+        <Button variant="outlined" onClick={handlePreviousPage} disabled={currentPage === 0} sx={{ mr: 2 }}>
+          Previous Page
         </Button>
-        <Typography variant="h6">
-          {vocabularySets[currentSetIndex].name} - Score: {score}
+        <Typography variant="body1" sx={{ mt: 1 }}>
+          Page {currentPage + 1} of {totalPages}
         </Typography>
-        <Button 
-          variant="outlined" 
-          onClick={handleNextSet}
-          disabled={currentSetIndex === vocabularySets.length - 1}
-        >
-          Next Set
+        <Button variant="outlined" onClick={handleNextPage} disabled={currentPage === totalPages - 1} sx={{ ml: 2 }}>
+          Next Page
         </Button>
       </Box>
-
       <Box sx={{ 
         display: 'grid', 
         gridTemplateColumns: 'repeat(2, 1fr)',

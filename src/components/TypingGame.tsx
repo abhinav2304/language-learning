@@ -1,15 +1,24 @@
 import { useState, useRef, useEffect } from 'react';
 import { Box, Button, Typography, TextField, Paper } from '@mui/material';
-import { vocabularySets } from '../data/vocabulary';
+import { loadAllVocabularies } from '../data/vocabulary';
+import type { VocabularyPair } from '../data/vocabulary';
 
 export const TypingGame = () => {
-  const [currentSetIndex, setCurrentSetIndex] = useState(0);
+  const PAIRS_PER_PAGE = 5;
+  const [currentPage, setCurrentPage] = useState(0);
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
   const [userInput, setUserInput] = useState('');
   const [score, setScore] = useState(0);
   const [showResult, setShowResult] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [gameStarted, setGameStarted] = useState(false);
+  const [vocabulary, setVocabulary] = useState<VocabularyPair[]>([]);
+
+  useEffect(() => {
+    // Flatten all vocabularies for now
+    const all = loadAllVocabularies().flatMap(v => v.vocabulary);
+    setVocabulary(all);
+  }, []);
 
   const startBoxRef = useRef<HTMLDivElement>(null);
 
@@ -19,25 +28,17 @@ export const TypingGame = () => {
     }
   }, [gameStarted]);
 
-  const currentSet = vocabularySets[currentSetIndex];
-  const currentPair = currentSet.pairs[currentWordIndex];
+  const start = currentPage * PAIRS_PER_PAGE;
+  const end = start + PAIRS_PER_PAGE;
+  const currentPairs = vocabulary.slice(start, end);
+  const currentPair = currentPairs[currentWordIndex];
 
   const handleStart = () => {
-    // If we are at the end of a set and not at the last set, advance to the next set
-    if (!gameStarted && currentWordIndex === currentSet.pairs.length - 1 && currentSetIndex < vocabularySets.length - 1) {
-      setCurrentSetIndex((i) => i + 1);
-      setCurrentWordIndex(0);
-      setScore(0);
-      setUserInput('');
-      setShowResult(false);
-      setGameStarted(true);
-    } else {
-      setGameStarted(true);
-      setCurrentWordIndex(0);
-      setScore(0);
-      setUserInput('');
-      setShowResult(false);
-    }
+    setGameStarted(true);
+    setCurrentWordIndex(0);
+    setScore(0);
+    setUserInput('');
+    setShowResult(false);
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,26 +57,25 @@ export const TypingGame = () => {
   const handleNext = () => {
     setShowResult(false);
     setUserInput('');
-    if (currentWordIndex < currentSet.pairs.length - 1) {
+    if (currentWordIndex < currentPairs.length - 1) {
       setCurrentWordIndex((i) => i + 1);
     } else {
-      // End of set
       setGameStarted(false);
     }
   };
 
-  const handlePrevSet = () => {
-    if (currentSetIndex > 0) {
-      setCurrentSetIndex((i) => i - 1);
+  const handlePrevPage = () => {
+    if (currentPage > 0) {
+      setCurrentPage((i) => i - 1);
       setCurrentWordIndex(0);
       setScore(0);
       setGameStarted(false);
     }
   };
 
-  const handleNextSet = () => {
-    if (currentSetIndex < vocabularySets.length - 1) {
-      setCurrentSetIndex((i) => i + 1);
+  const handleNextPage = () => {
+    if ((currentPage + 1) * PAIRS_PER_PAGE < vocabulary.length) {
+      setCurrentPage((i) => i + 1);
       setCurrentWordIndex(0);
       setScore(0);
       setGameStarted(false);
@@ -85,15 +85,14 @@ export const TypingGame = () => {
   return (
     <Box sx={{ maxWidth: 500, mx: 'auto', mt: 4, p: 2 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-        <Button onClick={handlePrevSet} disabled={currentSetIndex === 0}>Previous Set</Button>
-        <Typography variant="h6">{currentSet.name} - Score: {score}</Typography>
-        <Button onClick={handleNextSet} disabled={currentSetIndex === vocabularySets.length - 1}>Next Set</Button>
+        <Button onClick={handlePrevPage} disabled={currentPage === 0}>Previous Page</Button>
+        <Typography variant="h6">Word Match Typing - Score: {score}</Typography>
+        <Button onClick={handleNextPage} disabled={(currentPage + 1) * PAIRS_PER_PAGE >= vocabulary.length}>Next Page</Button>
       </Box>
       {!gameStarted ? (
         <Box 
           sx={{ textAlign: 'center', mt: 4 }}
           tabIndex={0}
-          ref={startBoxRef}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === 'NumpadEnter' || e.key === ' ') {
               handleStart();
@@ -138,7 +137,7 @@ export const TypingGame = () => {
                 {isCorrect ? 'Correct!' : `Incorrect. The answer is: ${currentPair.german}`}
               </Typography>
               <Button variant="outlined" onClick={handleNext} sx={{ mt: 1 }}>
-                {currentWordIndex < currentSet.pairs.length - 1 ? 'Next' : 'Finish Set'}
+                {currentWordIndex < currentPairs.length - 1 ? 'Next' : 'Finish Page'}
               </Button>
             </Box>
           )}
