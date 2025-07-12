@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Box, Typography, List, ListItem, ListItemButton, ListItemText, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Button } from '@mui/material';
-import { songs } from '../data/songs';
+import { songs } from '../data/song-names';
 
 export const LyricsViewer = () => {
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null);

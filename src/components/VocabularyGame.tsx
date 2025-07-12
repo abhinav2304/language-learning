@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Box, Button, Typography, Card, CardContent, styled } from '@mui/material';
-import { loadAllVocabularies, type SongVocabulary, type VocabularyPair } from '../data/vocabulary';
+import { loadAllVocabularies, type SongVocabulary } from '../data/vocabulary-words';
 
 const PAIRS_PER_PAGE = 5;
 
@@ -172,10 +172,24 @@ export const VocabularyGame = () => {
     );
   }
 
+  // Add this handler
+  const handleBackToSongSelect = () => {
+    setGameStarted(false);
+    setCurrentPage(0);
+    setSelectedCards([]);
+    setMatchedPairs([]);
+  };
+
   const totalPages = Math.ceil(vocabulary.length / PAIRS_PER_PAGE);
 
   return (
     <Box sx={{ maxWidth: 800, margin: '0 auto', p: 2 }}>
+      {/* Back button at the top */}
+      <Box sx={{ display: 'flex', justifyContent: 'flex-start', mb: 2 }}>
+        <Button variant="text" onClick={handleBackToSongSelect}>
+          ← Back to Song Selection
+        </Button>
+      </Box>
       <Typography variant="h5" sx={{ mb: 2, textAlign: 'center' }}>{songTitle}</Typography>
       <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
         <Button variant="outlined" onClick={handlePreviousPage} disabled={currentPage === 0} sx={{ mr: 2 }}>

@@ -1,0 +1,32 @@
+const lyrics = [
+  "The radar",
+  "Foresaw it",
+  "The depth sounder",
+  "Warned",
+  "Sovereign",
+  "Fills the captain",
+  "The whiskey glass",
+  "In hand",
+  "Up to the edge",
+  "The iceberg can be seen on the sun deck",
+  "Majestic, threatening and incredibly beautiful",
+  "You feel the danger, but you can't see it",
+  "Terra Titanic",
+  "Lost in the sea",
+  "SOS never arrives",
+  "Nobody sees flares anymore",
+  "End stop ocean",
+  "The giant",
+  "Rears up, groaning",
+  "The dancer stays behind",
+  "explosion",
+  "In the engine room",
+  "The last boat",
+  "Was lucky",
+  "Was lucky",
+  "The rats leave the sinking ship",
+  "But the captain in the tuxedo doesn't pay any attention to her",
+  "With the glass in hand, and the flood extinguishes the light"
+];
+
+export default lyrics; 

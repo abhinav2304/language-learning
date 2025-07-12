@@ -1,0 +1,32 @@
+const lyrics = [
+  "I'll go with you wherever you want",
+  "Even to the end of this world",
+  "By the sea, on the beach where the sun shines",
+  "I want to be alone with you",
+  "Come go up the lighthouse with me",
+  "We can see the world from above",
+  "A submarine will then get us out of here",
+  "And you are the captain",
+  "Let's get on board and take a ride",
+  "I dive after the fish",
+  "Close all the doors and go",
+  "Let's pass the time in the sea",
+  "Ah-ah-ah, ah-ah-ah, ah-ah-ah, ah-ah",
+  "Ah-ah-ah, ah-ah-ah, ah-ah-ah, ah-ah",
+  "Hey, hold on tight, the submarine is diving",
+  "The sun will soon set",
+  "I think we're pretty far already",
+  "I can't see the lighthouse anymore",
+  "I'll go with you wherever you want",
+  "Even to the end of this world",
+  "By the sea, on the beach, where the sun shines",
+  "I want to be alone with you, mh",
+  "Ah-ah-ah, ah-ah-ah, ah-ah-ah, ah-ah",
+  "Ah-ah-ah, ah-ah-ah, ah-ah-ah, ah-ah",
+  "Ah-ah-ah, ah-ah-ah, ah-ah-ah, ah-ah",
+  "Ah-ah-ah, ah-ah-ah, ah-ah-ah, ah-ah",
+  "Ah-ah-ah, ah-ah-ah, ah-ah-ah, ah-ah",
+  "Ah-ah-ah, ah-ah-ah, ah-ah-ah, ah-a"
+];
+
+export default lyrics; 

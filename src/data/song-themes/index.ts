@@ -1,6 +1,4 @@
-// Central loader for all song theme files
-// This file will import and export all individual song theme modules
-
+export * from './types';
 export * from './80-millionen';
 export * from './aloha-heja-he';
 export * from './applaus-applaus';
@@ -19,4 +17,6 @@ export * from './keine-liebe';
 export * from './leuchtturm';
 export * from './major-tom';
 export * from './muenchener-freiheit-ohne-dich';
-export * from './steinwolke-katharine'; 
+export * from './steinwolke-katharine';
+export * from './terra-titanic';
+export * from './wir-sind-helden-nur-ein-wort';

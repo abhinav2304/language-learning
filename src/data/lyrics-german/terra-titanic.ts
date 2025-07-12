@@ -1,0 +1,32 @@
+const lyrics = [
+  "Das Radar",
+  "Hat's vorausgesehen",
+  "Das Echolot",
+  "Hat gewarnt",
+  "Souverän",
+  "Füllt der Kapitän",
+  "Das Whiskey-Glas",
+  "In der Hand",
+  "Bis zum Rand",
+  "Auf dem Sonnendeck ist der Eisberg zu sehen",
+  "Majestätisch, bedrohlich und unheimlich schön",
+  "Man spürt die Gefahr, doch man kann sie nicht sehen",
+  "Terra Titanic",
+  "Verloren im Meer",
+  "SOS kommt nie an",
+  "Leuchtsignale sieht keiner mehr",
+  "Endstation Ozean",
+  "Der Gigant",
+  "Bäumt sich stöhnend auf",
+  "Die Tänzerin bleibt zurück",
+  "Explosion",
+  "Im Maschinenraum",
+  "Das letzte Boot",
+  "Hatte Glück",
+  "Hatte Glück",
+  "Die Ratten verlassen das sinkende Schiff",
+  "Doch der Käpt'n im Smoking beachtet sie nicht",
+  "Mit dem Glas in der Hand, und die Flut löscht das Licht"
+];
+
+export default lyrics; 

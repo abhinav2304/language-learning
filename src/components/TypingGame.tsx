@@ -1,6 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
+import { keyframes } from '@mui/system';
 import { Box, Button, Typography, TextField, Paper } from '@mui/material';
+import LinearProgress from '@mui/material/LinearProgress';
+import { useMemo } from 'react';
 import { loadAllVocabularies, type VocabularyPair, type SongVocabulary } from '../data/vocabulary-words';
+import Fade from '@mui/material/Fade';
 
 function normalize(str: string) {
   return str
@@ -31,12 +35,71 @@ function levenshtein(a: string, b: string): number {
   return matrix[a.length][b.length];
 }
 
-export const TypingGame = () => {
+function titleToLyricsFile(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function maskAnswerInContext(sentence: string, answer: string): string {
+  if (!answer) return sentence;
+  // Mask all whole-word, case-insensitive matches
+  const regex = new RegExp(`\\b${answer.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}\\b`, 'gi');
+  return sentence.replace(regex, '<span style="color:#1976d2;font-weight:bold;">_____</span>');
+}
+
+const POSITIVE_MESSAGES = [
+  'Great job!',
+  'Awesome!',
+  'Well done!',
+  'Super!',
+  'You got it!',
+  'Keep it up!',
+  'Fantastic!',
+  'Brilliant!'
+];
+function getRandomMessage() {
+  return POSITIVE_MESSAGES[Math.floor(Math.random() * POSITIVE_MESSAGES.length)];
+}
+const correctAnim = keyframes`
+  0% { transform: scale(1); color: #388e3c; }
+  50% { transform: scale(1.2); color: #43a047; }
+  100% { transform: scale(1); color: #388e3c; }
+`;
+
+const correctSound = typeof Audio !== 'undefined' ? new Audio('/correct.mp3') : null;
+const incorrectSound = typeof Audio !== 'undefined' ? new Audio('/incorrect.mp3') : null;
+function playSound(type: 'correct' | 'incorrect', muted: boolean) {
+  if (muted) return;
+  if (type === 'correct' && correctSound) {
+    correctSound.currentTime = 0; correctSound.play();
+  } else if (type === 'incorrect' && incorrectSound) {
+    incorrectSound.currentTime = 0; incorrectSound.play();
+  }
+}
+function getMuteSetting() {
+  if (typeof window === 'undefined') return false;
+  return localStorage.getItem('typinggame-mute') === 'true';
+}
+
+// Fisher-Yates shuffle for array
+function shuffleArray<T>(array: T[]): T[] {
+  const arr = array.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+export const TypingGame = ({ onReturnToMainMenu }: { onReturnToMainMenu?: () => void }) => {
+  // --- State for answer flow ---
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
   const [userInput, setUserInput] = useState('');
-  const [score, setScore] = useState(0);
-  const [showResult, setShowResult] = useState(false); // Only used for correct answers now
   const [isCorrect, setIsCorrect] = useState(false);
+  const [hasAnswered, setHasAnswered] = useState(false); // true after Check pressed
   const [gameStarted, setGameStarted] = useState(false);
   const [vocabulary, setVocabulary] = useState<VocabularyPair[]>([]);
   const [selectedSongIndex, setSelectedSongIndex] = useState(0);
@@ -47,8 +110,112 @@ export const TypingGame = () => {
   const [showSummary, setShowSummary] = useState(false);
   const [mistakeCounts, setMistakeCounts] = useState<{[idx: number]: number}>({});
   const [showAnswer, setShowAnswer] = useState(false);
-  const [hasAttempted, setHasAttempted] = useState(false);
+  const [positiveMsg, setPositiveMsg] = useState('');
+  const [germanLyrics, setGermanLyrics] = useState<string[]>([]);
+  const [muted, setMuted] = useState(getMuteSetting());
   const wrongAttemptRef = useRef(0);
+  const [weakMode, setWeakMode] = useState(false); // new: weak words only mode
+  const [availableWeakWords, setAvailableWeakWords] = useState<number[]>([]); // indices of weak words for current song
+
+  // --- Index logic ---
+  const currentIndices = weakMode
+    ? (repeatQueue.length > 0 ? repeatQueue : availableWeakWords)
+    : (repeatQueue.length > 0 ? repeatQueue : vocabulary.map((_, i) => i));
+  const currentPairs = currentIndices.map(i => vocabulary[i]);
+  const currentPair = currentPairs[currentWordIndex];
+
+  // --- Reset state on word change ---
+  useEffect(() => {
+    setIsCorrect(false);
+    setHasAnswered(false);
+    setShowAnswer(false);
+    setPositiveMsg('');
+    wrongAttemptRef.current = 0;
+    setUserInput('');
+  }, [currentWordIndex, round]);
+
+  // --- Check answer ---
+  const handleCheck = () => {
+    if (hasAnswered && isCorrect) return; // Don't re-check if already correct
+    setHasAnswered(true);
+    const user = normalize(userInput);
+    // Accept any of the possible answers split by /, or , and ignore empty variants
+    const possibleAnswers = currentPair.german
+      .split(/[\/,"]/)
+      .map((a: string) => normalize(a))
+      .filter(Boolean);
+    const correct = possibleAnswers.some((answer: string) => user === answer || levenshtein(user, answer) <= 1);
+    setIsCorrect(correct);
+    if (correct) {
+      setPositiveMsg(getRandomMessage());
+      playSound('correct', muted);
+      // If user saw the answer (cheated) or made any wrong attempts, mark as weak
+      if (showAnswer || wrongAttemptRef.current > 0) {
+        setMissedWords((prev) => {
+          if (!prev.includes(currentIndices[currentWordIndex])) {
+            const updated = [...prev, currentIndices[currentWordIndex]];
+            // Save immediately
+            const key = `typinggame-weakwords-${selectedSongIndex}`;
+            localStorage.setItem(key, JSON.stringify(updated));
+            return updated;
+          }
+          return prev;
+        });
+        setMistakeCounts((prev) => ({ ...prev, [currentIndices[currentWordIndex]]: (prev[currentIndices[currentWordIndex]] || 0) + 1 }));
+      }
+    } else {
+      setMissedWords((prev) => {
+        if (!prev.includes(currentIndices[currentWordIndex])) {
+          const updated = [...prev, currentIndices[currentWordIndex]];
+          // Save immediately
+          const key = `typinggame-weakwords-${selectedSongIndex}`;
+          localStorage.setItem(key, JSON.stringify(updated));
+          return updated;
+        }
+        return prev;
+      });
+      setMistakeCounts((prev) => ({ ...prev, [currentIndices[currentWordIndex]]: (prev[currentIndices[currentWordIndex]] || 0) + 1 }));
+      wrongAttemptRef.current++;
+      setShowAnswer(wrongAttemptRef.current % 2 === 1);
+      setPositiveMsg('');
+      playSound('incorrect', muted);
+    }
+  };
+
+  // --- Next word ---
+  const handleNext = () => {
+    if (!isCorrect) return; // Only allow next if correct
+    if (currentWordIndex < currentPairs.length - 1) {
+      setCurrentWordIndex(i => i + 1);
+    } else {
+      // End of round
+      if (missedWords.length > 0) {
+        setRepeatQueue(missedWords);
+        setMissedWords([]);
+        setCurrentWordIndex(0);
+        setRound(r => r + 1);
+      } else if (repeatQueue.length > 0) {
+        // Only reset repeatQueue if all missed words are cleared
+        setRepeatQueue([]);
+        setCurrentWordIndex(0);
+        setRound(r => r + 1);
+      } else {
+        setShowSummary(true);
+        setGameStarted(false);
+      }
+    }
+  };
+
+  // --- Enter key logic ---
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === 'NumpadEnter') {
+      if (!hasAnswered) {
+        handleCheck();
+      } else if (isCorrect) {
+        handleNext();
+      }
+    }
+  };
 
   useEffect(() => {
     const all = loadAllVocabularies();
@@ -66,15 +233,50 @@ export const TypingGame = () => {
   // const start = currentPage * PAIRS_PER_PAGE;
   // const end = start + PAIRS_PER_PAGE;
   // const currentPairs = vocabulary.slice(start, end);
-  const currentPairs = repeatQueue.length > 0 ? repeatQueue.map(i => vocabulary[i]) : vocabulary;
-  const currentPair = currentPairs[currentWordIndex];
+  // Add currentIndices to track the original vocabulary indices for currentPairs
+  // const currentIndices = repeatQueue.length > 0 ? repeatQueue : vocabulary.map((_, i) => i);
+  // const currentPairs = currentIndices.map(i => vocabulary[i]);
+  // const currentPair = currentPairs[currentWordIndex];
 
+  // Contextual sentence logic
   useEffect(() => {
-    setShowAnswer(false);
-    setIsCorrect(false);
-    setHasAttempted(false);
-    wrongAttemptRef.current = 0;
-  }, [currentWordIndex, currentPairs]);
+    // Try to load the lyrics for the selected song
+    async function loadLyrics() {
+      try {
+        const songTitle = allVocabularies[selectedSongIndex]?.title;
+        if (!songTitle) return setGermanLyrics([]);
+        const song = titleToLyricsFile(songTitle);
+        // Try to import the lyrics file dynamically
+        const mod = await import(`../data/lyrics-german/${song}.ts`);
+        if (mod && Array.isArray(mod.lyrics)) {
+          setGermanLyrics(mod.lyrics);
+        } else if (mod && mod.default && Array.isArray(mod.default)) {
+          setGermanLyrics(mod.default);
+        } else if (mod && mod.default && typeof mod.default === 'object') {
+          // If default export is an object, use the first array property
+          const arr = Object.values(mod.default).find(v => Array.isArray(v));
+          setGermanLyrics(arr || []);
+        } else if (mod && typeof mod === 'object') {
+          // If export is an object, use the first array property
+          const arr = Object.values(mod).find(v => Array.isArray(v));
+          setGermanLyrics(arr || []);
+        } else {
+          setGermanLyrics([]);
+        }
+      } catch {
+        setGermanLyrics([]);
+      }
+    }
+    loadLyrics();
+  }, [selectedSongIndex, allVocabularies]);
+
+  const contextSentence = useMemo(() => {
+    if (!germanLyrics.length || !currentPair?.german) return '';
+    // Try to find a lyric line that contains the word (case-insensitive, whole word)
+    const word = currentPair.german.toLowerCase();
+    const regex = new RegExp(`\\b${word}\\b`, 'i');
+    return germanLyrics.find(line => regex.test(line));
+  }, [germanLyrics, currentPair]);
 
   const startBoxRef = useRef<HTMLDivElement>(null);
 
@@ -84,77 +286,63 @@ export const TypingGame = () => {
     }
   }, [gameStarted]);
 
+  // --- Load weak words from localStorage for the selected song ---
+  useEffect(() => {
+    const key = `typinggame-weakwords-${selectedSongIndex}`;
+    const stored = localStorage.getItem(key);
+    if (stored) {
+      try {
+        const arr = JSON.parse(stored);
+        if (Array.isArray(arr)) setAvailableWeakWords(arr);
+        else setAvailableWeakWords([]);
+      } catch {
+        setAvailableWeakWords([]);
+      }
+    } else {
+      setAvailableWeakWords([]);
+    }
+  }, [selectedSongIndex, allVocabularies]);
+
+  // --- Save weak words to localStorage after each round ---
+  useEffect(() => {
+    if (!gameStarted && !showSummary) return;
+    if (!allVocabularies[selectedSongIndex]) return;
+    const key = `typinggame-weakwords-${selectedSongIndex}`;
+    if (repeatQueue.length > 0) {
+      localStorage.setItem(key, JSON.stringify(repeatQueue));
+    } else if (missedWords.length > 0) {
+      localStorage.setItem(key, JSON.stringify(missedWords));
+    } else {
+      localStorage.setItem(key, '[]');
+    }
+  }, [repeatQueue, missedWords, gameStarted, showSummary, selectedSongIndex, allVocabularies]);
+
+  // --- Start game logic ---
   const handleStart = () => {
     setGameStarted(true);
     setCurrentWordIndex(0);
-    setScore(0);
     setUserInput('');
-    setShowResult(false);
     setMissedWords([]);
-    setRepeatQueue([]);
+    setRepeatQueue([]); // always clear repeatQueue on new game
     setRound(1);
     setShowSummary(false);
     setMistakeCounts({});
     setShowAnswer(false);
     setIsCorrect(false);
+    // Shuffle vocabulary for this game
+    setVocabulary((prev) => shuffleArray(prev));
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setUserInput(e.target.value);
   };
 
-  const handleCheck = () => {
-    setHasAttempted(true);
-    const user = normalize(userInput);
-    // Accept any of the possible answers split by '/' or ','
-    const possibleAnswers = currentPair.german.split(/[\/,"]/).map((a: string) => normalize(a));
-    const correct = possibleAnswers.some((answer: string) => user === answer || levenshtein(user, answer) <= 1);
-    setIsCorrect(correct);
-    if (correct) {
-      setScore((s) => s + 1);
-      setShowResult(true);
-      setShowAnswer(false);
-      wrongAttemptRef.current = 0;
-    } else {
-      setMissedWords((prev) => prev.includes(currentWordIndex) ? prev : [...prev, currentWordIndex]);
-      setMistakeCounts((prev) => ({ ...prev, [repeatQueue.length > 0 ? repeatQueue[currentWordIndex] : currentWordIndex]: (prev[repeatQueue.length > 0 ? repeatQueue[currentWordIndex] : currentWordIndex] || 0) + 1 }));
-      wrongAttemptRef.current++;
-      setShowAnswer(wrongAttemptRef.current % 2 === 1);
-      setShowResult(false);
-    }
-  };
-
-  const handleNext = () => {
-    setShowResult(false);
-    setUserInput('');
-    if (currentWordIndex < currentPairs.length - 1) {
-      setCurrentWordIndex((i) => i + 1);
-    } else {
-      // End of current round
-      if (missedWords.length > 0) {
-        setRepeatQueue(missedWords);
-        setMissedWords([]);
-        setCurrentWordIndex(0);
-        setRound((r) => r + 1);
-      } else if (repeatQueue.length > 0) {
-        setRepeatQueue([]);
-        setCurrentWordIndex(0);
-        setRound((r) => r + 1);
-      } else {
-        setShowSummary(true);
-        setGameStarted(false);
-      }
-    }
-  };
-
   const handleBackToSongSelect = () => {
     setGameStarted(false);
     setCurrentWordIndex(0);
-    setScore(0);
     setUserInput('');
-    setShowResult(false);
     setMissedWords([]);
-    setRepeatQueue([]);
+    // Do not reset repeatQueue here; let it persist for weak word rounds
     setRound(1);
     setShowSummary(false);
     setMistakeCounts({});
@@ -181,7 +369,33 @@ export const TypingGame = () => {
             </Button>
           ))}
         </Box>
-        <Button variant="contained" size="large" onClick={handleStart} sx={{ mt: 2 }}>
+        <Box sx={{ mb: 2 }}>
+          <Button
+            variant={weakMode ? 'contained' : 'outlined'}
+            onClick={() => setWeakMode(true)}
+            sx={{ mr: 1 }}
+          >
+            Weak Words Only
+          </Button>
+          <Button
+            variant={!weakMode ? 'contained' : 'outlined'}
+            onClick={() => setWeakMode(false)}
+          >
+            All Words
+          </Button>
+        </Box>
+        {weakMode && availableWeakWords.length === 0 && (
+          <Typography color="error" sx={{ mb: 2 }}>
+            No weak words available for this song.
+          </Typography>
+        )}
+        <Button
+          variant="contained"
+          size="large"
+          onClick={handleStart}
+          sx={{ mt: 2 }}
+          disabled={weakMode && availableWeakWords.length === 0}
+        >
           Start Typing
         </Button>
       </Box>
@@ -210,30 +424,48 @@ export const TypingGame = () => {
             ))
           )}
         </Box>
-        <Button variant="contained" onClick={handleBackToSongSelect}>Back to Song Selection</Button>
+        <Button variant="contained" onClick={handleBackToSongSelect} sx={{ mr: 2 }}>Back to Song Selection</Button>
+        <Button variant="outlined" color="secondary" onClick={() => {
+          if (onReturnToMainMenu) onReturnToMainMenu();
+          else if (typeof window !== 'undefined') window.location.reload();
+        }}>Return to Main Menu</Button>
       </Box>
     );
   }
   return (
     <Box sx={{ maxWidth: 500, mx: 'auto', mt: 4, p: 2 }}>
-      {/* Removed page navigation buttons */}
-      <Typography variant="h6" sx={{ mb: 2 }}>Word Match Typing - Score: {score}</Typography>
-      <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
-        <Button 
-          variant="text" 
-          onClick={handleBackToSongSelect}
-          sx={{ mb: 2 }}
-        >
-          ← Back to Song Selection
+      <Button sx={{ position: 'absolute', top: 16, left: 16 }} onClick={handleBackToSongSelect}>
+        Back to Song Selection
+      </Button>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+        <Button size="small" onClick={() => setMuted((m) => {
+          localStorage.setItem('typinggame-mute', (!m).toString());
+          return !m;
+        })} variant="outlined">
+          {muted ? 'Unmute' : 'Mute'}
         </Button>
       </Box>
-      <Typography variant="h5" sx={{ mb: 2, textAlign: 'center' }}>
-        {allVocabularies[selectedSongIndex]?.title}
-      </Typography>
-      <Paper sx={{ p: 3, mt: 2, textAlign: 'center' }}>
+      <Box sx={{ mb: 2 }}>
+        <Typography variant="body2" sx={{ mb: 0.5 }}>
+          Round {round} &nbsp;|&nbsp; Word {currentWordIndex + 1} of {currentPairs.length}
+        </Typography>
+        <LinearProgress 
+          variant="determinate" 
+          value={((currentWordIndex + 1) / currentPairs.length) * 100} 
+          sx={{ height: 10, borderRadius: 5 }}
+        />
+      </Box>
+      <Paper sx={{ p: 3, mt: 2, textAlign: 'center', minHeight: 180 }}>
         <Typography variant="h5" sx={{ mb: 2 }}>
           {currentPair.english}
         </Typography>
+        {contextSentence && (
+          <Fade in timeout={600}>
+            <Typography variant="body2" sx={{ mt: 1, mb: 1, color: 'info.main', fontStyle: 'italic' }}>
+              Kontext: <span dangerouslySetInnerHTML={{ __html: maskAnswerInContext(contextSentence, currentPair.german) }} />
+            </Typography>
+          </Fade>
+        )}
         <TextField
           label="Type the German translation"
           value={userInput}
@@ -241,35 +473,34 @@ export const TypingGame = () => {
           fullWidth
           autoFocus
           sx={{ mb: 2 }}
-          InputProps={{ readOnly: false }}
-          onKeyDown={(e) => {
-            if ((e.key === 'Enter' || e.key === 'NumpadEnter')) {
-              if (isCorrect) {
-                handleNext();
-              } else {
-                handleCheck();
-              }
+          InputProps={{ readOnly: hasAnswered && isCorrect }}
+          onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+            if (hasAnswered && isCorrect) {
+              if (e.key === 'Enter' || e.key === 'NumpadEnter') handleNext();
+              return;
             }
+            if (e.key === 'Enter' || e.key === 'NumpadEnter') {
+              handleCheck();
+              return;
+            }
+            handleKeyDown(e);
           }}
         />
-        {!isCorrect ? (
-          <>
-            <Button variant="contained" onClick={handleCheck} sx={{ mt: 1 }}>
-              Check
-            </Button>
-            {hasAttempted && showResult === false && (
-              <Typography variant="subtitle1" color="error.main" sx={{ mt: 1 }}>
-                Incorrect. Try again!
-              </Typography>
-            )}
-            {showAnswer && (
-              <Typography variant="subtitle2" color="info.main" sx={{ mt: 1 }}>
-                The correct answer is: {currentPair.german}
-              </Typography>
-            )}
-          </>
-        ) : (
+        {!hasAnswered ? (
+          <Button variant="contained" onClick={handleCheck} sx={{ mt: 1 }}>
+            Check
+          </Button>
+        ) : isCorrect ? (
           <Box>
+            {positiveMsg && (
+              <Typography
+                variant="h5"
+                sx={{ mb: 1, animation: `${correctAnim} 0.7s` }}
+                color="success.main"
+              >
+                {positiveMsg}
+              </Typography>
+            )}
             <Typography variant="subtitle1" color="success.main" sx={{ mb: 1 }}>
               Correct! The answer is: {currentPair.german}
             </Typography>
@@ -277,6 +508,20 @@ export const TypingGame = () => {
               {currentWordIndex < currentPairs.length - 1 ? 'Next' : 'Finish Page'}
             </Button>
           </Box>
+        ) : (
+          <>
+            <Typography variant="subtitle1" color="error.main" sx={{ mt: 1 }}>
+              Incorrect. Try again!
+            </Typography>
+            {showAnswer && (
+              <Typography variant="subtitle2" color="info.main" sx={{ mt: 1 }}>
+                The correct answer is: {currentPair.german}
+              </Typography>
+            )}
+            <Button variant="contained" onClick={handleCheck} sx={{ mt: 1 }}>
+              Check Again
+            </Button>
+          </>
         )}
       </Paper>
     </Box>

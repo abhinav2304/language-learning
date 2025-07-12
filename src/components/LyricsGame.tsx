@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Box, Button, Typography, Card, CardContent, List, ListItem, ListItemButton, ListItemText } from '@mui/material';
-import { songs } from '../data/songs';
-import type { SongLyrics } from '../data/songs';
+import { songs } from '../data/song-names';
+import type { SongLyrics } from '../data/song-names/types';
 
 interface LyricsPair {
   german: string;
@@ -76,12 +76,21 @@ export const LyricsGame = () => {
       const [firstId, secondId] = newSelected;
       const first = cards.find(c => c.id === firstId);
       const second = cards.find(c => c.id === secondId);
-      if (first && second && first.type !== second.type && first.pairId === second.pairId) {
-        setMatchedPairs(prev => [...prev, firstId, secondId]);
-        setTimeout(() => setSelectedCards([]), 400);
-      } else {
-        setTimeout(() => setSelectedCards([]), 300);
+      if (first && second && first.type !== second.type) {
+        // Find if this German/English pair exists in the current set
+        const germanText = first.type === 'german' ? first.text : second.text;
+        const englishText = first.type === 'english' ? first.text : second.text;
+        const isMatch = currentSet.some(
+          pair => pair.german.trim().toLowerCase() === germanText.trim().toLowerCase() &&
+                   pair.english.trim().toLowerCase() === englishText.trim().toLowerCase()
+        );
+        if (isMatch) {
+          setMatchedPairs(prev => [...prev, firstId, secondId]);
+          setTimeout(() => setSelectedCards([]), 400);
+          return;
+        }
       }
+      setTimeout(() => setSelectedCards([]), 300);
     }
   };
 

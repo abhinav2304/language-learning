@@ -1,4 +1,4 @@
-import type { SongTheme } from '../song-themes';
+import type { SongTheme } from './types';
 
 export const songTheme_KeineLiebe: SongTheme = {
   id: "keine-liebe",

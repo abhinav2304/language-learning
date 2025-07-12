@@ -1,4 +1,4 @@
-import type { SongTheme } from '../song-themes';
+import type { SongTheme } from './types';
 
 export const songTheme_MuenchenerFreiheitOhneDich: SongTheme = {
   id: "muenchener-freiheit-ohne-dich",
