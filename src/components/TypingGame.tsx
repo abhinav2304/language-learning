@@ -1,98 +1,24 @@
 import { useState, useRef, useEffect } from 'react';
-import { keyframes } from '@mui/system';
 import { Box, Button, Typography, TextField, Paper } from '@mui/material';
 import LinearProgress from '@mui/material/LinearProgress';
 import { useMemo } from 'react';
 import { loadAllVocabularies, type VocabularyPair, type SongVocabulary } from '../data/vocabulary-words';
 import Fade from '@mui/material/Fade';
-
-function normalize(str: string) {
-  return str
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .replace(/ß/g, 'ss')
-    .toLowerCase()
-    .trim();
-}
-
-function levenshtein(a: string, b: string): number {
-  const matrix = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
-  for (let i = 0; i <= a.length; i++) matrix[i][0] = i;
-  for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      if (a[i - 1] === b[j - 1]) {
-        matrix[i][j] = matrix[i - 1][j - 1];
-      } else {
-        matrix[i][j] = 1 + Math.min(
-          matrix[i - 1][j],
-          matrix[i][j - 1],
-          matrix[i - 1][j - 1]
-        );
-      }
-    }
-  }
-  return matrix[a.length][b.length];
-}
-
-function titleToLyricsFile(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
-function maskAnswerInContext(sentence: string, answer: string): string {
-  if (!answer) return sentence;
-  // Mask all whole-word, case-insensitive matches
-  const regex = new RegExp(`\\b${answer.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}\\b`, 'gi');
-  return sentence.replace(regex, '<span style="color:#1976d2;font-weight:bold;">_____</span>');
-}
-
-const POSITIVE_MESSAGES = [
-  'Great job!',
-  'Awesome!',
-  'Well done!',
-  'Super!',
-  'You got it!',
-  'Keep it up!',
-  'Fantastic!',
-  'Brilliant!'
-];
-function getRandomMessage() {
-  return POSITIVE_MESSAGES[Math.floor(Math.random() * POSITIVE_MESSAGES.length)];
-}
-const correctAnim = keyframes`
-  0% { transform: scale(1); color: #388e3c; }
-  50% { transform: scale(1.2); color: #43a047; }
-  100% { transform: scale(1); color: #388e3c; }
-`;
-
-const correctSound = typeof Audio !== 'undefined' ? new Audio('/correct.mp3') : null;
-const incorrectSound = typeof Audio !== 'undefined' ? new Audio('/incorrect.mp3') : null;
-function playSound(type: 'correct' | 'incorrect', muted: boolean) {
-  if (muted) return;
-  if (type === 'correct' && correctSound) {
-    correctSound.currentTime = 0; correctSound.play();
-  } else if (type === 'incorrect' && incorrectSound) {
-    incorrectSound.currentTime = 0; incorrectSound.play();
-  }
-}
-function getMuteSetting() {
-  if (typeof window === 'undefined') return false;
-  return localStorage.getItem('typinggame-mute') === 'true';
-}
-
-// Fisher-Yates shuffle for array
-function shuffleArray<T>(array: T[]): T[] {
-  const arr = array.slice();
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
+import { 
+  normalize, 
+  levenshtein, 
+  titleToLyricsFile, 
+  maskAnswerInContext, 
+  getRandomMessage, 
+  shuffleArray, 
+  playSound, 
+  getMuteSetting 
+} from './TypingGame/TypingGameUtils';
+import { correctAnim } from './TypingGame/TypingGameAnimations';
+import { WeakWordsManager } from './TypingGame/WeakWordsManager';
+import { TypingGameControls } from './TypingGame/TypingGameControls';
+import { TypingGameProgress } from './TypingGame/TypingGameProgress';
+import { TypingGameSummary } from './TypingGame/TypingGameSummary';
 
 export const TypingGame = ({ onReturnToMainMenu }: { onReturnToMainMenu?: () => void }) => {
   // --- State for answer flow ---

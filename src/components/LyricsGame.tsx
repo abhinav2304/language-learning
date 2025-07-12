@@ -1,19 +1,14 @@
 import { useState, useEffect } from 'react';
-import { Box, Button, Typography, Card, CardContent, List, ListItem, ListItemButton, ListItemText } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { songs } from '../data/song-names';
 import type { SongLyrics } from '../data/song-names/types';
+import { chunkArray, shuffleArray, PAIRS_PER_SET } from './LyricsGame/LyricsGameUtils';
+import { LyricsGameSongSelect } from './LyricsGame/LyricsGameSongSelect';
+import { LyricsGameCard } from './LyricsGame/LyricsGameCard';
 
 interface LyricsPair {
   german: string;
   english: string;
-}
-
-function chunkArray<T>(array: T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < array.length; i += size) {
-    chunks.push(array.slice(i, i + size));
-  }
-  return chunks;
 }
 
 export const LyricsGame = () => {
@@ -24,18 +19,8 @@ export const LyricsGame = () => {
   const [matchedPairs, setMatchedPairs] = useState<number[]>([]);
   const [cards, setCards] = useState<Array<{ id: number; pairId: number; text: string; type: 'german' | 'english' }>>([]);
 
-  const PAIRS_PER_SET = 5;
   const sets = selectedSong ? chunkArray(selectedSong.pairs, PAIRS_PER_SET) : [];
   const currentSet = sets[currentSetIndex] || [];
-
-  const shuffleArray = <T,>(array: T[]): T[] => {
-    const newArray = [...array];
-    for (let i = newArray.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
-    }
-    return newArray;
-  };
 
   const initializeCards = (pairs: LyricsPair[]) => {
     let germanCards = pairs.map((pair, idx) => ({
@@ -124,38 +109,10 @@ export const LyricsGame = () => {
 
   if (!gameStarted) {
     return (
-      <Box sx={{ textAlign: 'center', mt: 4 }}>
-        <Typography variant="h4" gutterBottom>Select a Song</Typography>
-        <Typography variant="body1" sx={{ mb: 3 }}>
-          Choose a song to practice matching German lyrics with their English translations
-        </Typography>
-        <Box sx={{ maxWidth: 600, mx: 'auto' }}>
-          <List>
-            {songs.map((song) => (
-              <ListItem key={song.id} disablePadding>
-                <ListItemButton 
-                  onClick={() => handleSongSelect(song)}
-                  sx={{ 
-                    border: 1, 
-                    borderColor: 'divider', 
-                    borderRadius: 1, 
-                    mb: 1,
-                    '&:hover': {
-                      backgroundColor: 'primary.light',
-                      color: 'white'
-                    }
-                  }}
-                >
-                  <ListItemText 
-                    primary={song.title}
-                    secondary={`${song.pairs.length} lines to match`}
-                  />
-                </ListItemButton>
-              </ListItem>
-            ))}
-          </List>
-        </Box>
-      </Box>
+      <LyricsGameSongSelect
+        songs={songs}
+        onSongSelect={handleSongSelect}
+      />
     );
   }
 
@@ -194,24 +151,13 @@ export const LyricsGame = () => {
       <Typography variant="h5" sx={{ mb: 2 }}>Match German lines to their English translations</Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2, width: '100%' }}>
         {cards.map(card => (
-          <Card
+          <LyricsGameCard
             key={card.id}
+            card={card}
+            isSelected={selectedCards.includes(card.id)}
+            isMatched={matchedPairs.includes(card.id)}
             onClick={() => handleCardClick(card.id)}
-            sx={{
-              cursor: matchedPairs.includes(card.id) ? 'default' : 'pointer',
-              backgroundColor: matchedPairs.includes(card.id)
-                ? '#c8e6c9'
-                : selectedCards.includes(card.id)
-                ? '#bbdefb'
-                : 'white',
-              boxShadow: selectedCards.includes(card.id) ? 6 : 1,
-              mb: 1,
-            }}
-          >
-            <CardContent sx={{ minHeight: 60, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Typography variant="body1">{card.text}</Typography>
-            </CardContent>
-          </Card>
+          />
         ))}
       </Box>
       {matchedPairs.length === cards.length && (
