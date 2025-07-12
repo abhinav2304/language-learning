@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
 import { Box, Button, Typography, TextField, Paper } from '@mui/material';
-import LinearProgress from '@mui/material/LinearProgress';
 import { useMemo } from 'react';
 import { loadAllVocabularies, type VocabularyPair, type SongVocabulary } from '../data/vocabulary-words';
 import Fade from '@mui/material/Fade';
@@ -20,7 +19,7 @@ import { TypingGameControls } from './TypingGame/TypingGameControls';
 import { TypingGameProgress } from './TypingGame/TypingGameProgress';
 import { TypingGameSummary } from './TypingGame/TypingGameSummary';
 
-export const TypingGame = ({ onReturnToMainMenu }: { onReturnToMainMenu?: () => void }) => {
+export const TypingGame = () => {
   // --- State for answer flow ---
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
   const [userInput, setUserInput] = useState('');
@@ -295,21 +294,16 @@ export const TypingGame = ({ onReturnToMainMenu }: { onReturnToMainMenu?: () => 
             </Button>
           ))}
         </Box>
-        <Box sx={{ mb: 2 }}>
-          <Button
-            variant={weakMode ? 'contained' : 'outlined'}
-            onClick={() => setWeakMode(true)}
-            sx={{ mr: 1 }}
-          >
-            Weak Words Only
-          </Button>
-          <Button
-            variant={!weakMode ? 'contained' : 'outlined'}
-            onClick={() => setWeakMode(false)}
-          >
-            All Words
-          </Button>
-        </Box>
+        <WeakWordsManager
+          selectedSongIndex={selectedSongIndex}
+          vocabulary={vocabulary}
+          missedWords={missedWords}
+          setMissedWords={setMissedWords}
+          weakMode={weakMode}
+          setWeakMode={setWeakMode}
+          availableWeakWords={availableWeakWords}
+          setAvailableWeakWords={setAvailableWeakWords}
+        />
         {weakMode && availableWeakWords.length === 0 && (
           <Typography color="error" sx={{ mb: 2 }}>
             No weak words available for this song.
@@ -328,34 +322,14 @@ export const TypingGame = ({ onReturnToMainMenu }: { onReturnToMainMenu?: () => 
     );
   }
   if (showSummary) {
-    // Sort hardest words
-    const hardest = Object.entries(mistakeCounts)
-      .sort((a, b) => b[1] - a[1])
-      .map(([idx, count]) => ({
-        word: vocabulary[Number(idx)].german,
-        english: vocabulary[Number(idx)].english,
-        count
-      }));
     return (
-      <Box sx={{ textAlign: 'center', mt: 4 }}>
-        <Typography variant="h4" gutterBottom>All Words Learned!</Typography>
-        <Typography variant="h6" sx={{ mb: 2 }}>Rounds Taken: {round}</Typography>
-        <Typography variant="h6" sx={{ mb: 2 }}>Hardest Words:</Typography>
-        <Box sx={{ maxWidth: 400, mx: 'auto', mb: 2 }}>
-          {hardest.length === 0 ? (
-            <Typography>No mistakes made!</Typography>
-          ) : (
-            hardest.map((item, i) => (
-              <Typography key={i}>{item.word} ({item.english}) — missed {item.count} time{item.count > 1 ? 's' : ''}</Typography>
-            ))
-          )}
-        </Box>
-        <Button variant="contained" onClick={handleBackToSongSelect} sx={{ mr: 2 }}>Back to Song Selection</Button>
-        <Button variant="outlined" color="secondary" onClick={() => {
-          if (onReturnToMainMenu) onReturnToMainMenu();
-          else if (typeof window !== 'undefined') window.location.reload();
-        }}>Return to Main Menu</Button>
-      </Box>
+      <TypingGameSummary
+        showSummary={showSummary}
+        vocabulary={vocabulary}
+        mistakeCounts={mistakeCounts}
+        onPlayAgain={handleStart}
+        onBackToSongSelect={handleBackToSongSelect}
+      />
     );
   }
   return (
@@ -363,28 +337,14 @@ export const TypingGame = ({ onReturnToMainMenu }: { onReturnToMainMenu?: () => 
       <Button sx={{ position: 'absolute', top: 16, left: 16 }} onClick={handleBackToSongSelect}>
         Back to Song Selection
       </Button>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
-        <Button size="small" onClick={() => setMuted((m) => {
-          localStorage.setItem('typinggame-mute', (!m).toString());
-          return !m;
-        })} variant="outlined">
-          {muted ? 'Unmute' : 'Mute'}
-        </Button>
-      </Box>
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="body2" sx={{ mb: 0.5 }}>
-          Round {round} &nbsp;|&nbsp; Word {currentWordIndex + 1} of {currentPairs.length}
-        </Typography>
-        <LinearProgress 
-          variant="determinate" 
-          value={((currentWordIndex + 1) / currentPairs.length) * 100} 
-          sx={{ height: 10, borderRadius: 5 }}
-        />
-      </Box>
+      <TypingGameProgress
+        currentWordIndex={currentWordIndex}
+        totalWords={currentPairs.length}
+        round={round}
+        mistakeCounts={mistakeCounts}
+        currentPair={currentPair}
+      />
       <Paper sx={{ p: 3, mt: 2, textAlign: 'center', minHeight: 180 }}>
-        <Typography variant="h5" sx={{ mb: 2 }}>
-          {currentPair.english}
-        </Typography>
         {contextSentence && (
           <Fade in timeout={600}>
             <Typography variant="body2" sx={{ mt: 1, mb: 1, color: 'info.main', fontStyle: 'italic' }}>
@@ -400,54 +360,42 @@ export const TypingGame = ({ onReturnToMainMenu }: { onReturnToMainMenu?: () => 
           autoFocus
           sx={{ mb: 2 }}
           InputProps={{ readOnly: hasAnswered && isCorrect }}
-          onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
-            if (hasAnswered && isCorrect) {
-              if (e.key === 'Enter' || e.key === 'NumpadEnter') handleNext();
-              return;
-            }
-            if (e.key === 'Enter' || e.key === 'NumpadEnter') {
-              handleCheck();
-              return;
-            }
-            handleKeyDown(e);
-          }}
+          onKeyDown={handleKeyDown}
         />
-        {!hasAnswered ? (
-          <Button variant="contained" onClick={handleCheck} sx={{ mt: 1 }}>
-            Check
-          </Button>
-        ) : isCorrect ? (
-          <Box>
-            {positiveMsg && (
-              <Typography
-                variant="h5"
-                sx={{ mb: 1, animation: `${correctAnim} 0.7s` }}
-                color="success.main"
-              >
-                {positiveMsg}
-              </Typography>
-            )}
-            <Typography variant="subtitle1" color="success.main" sx={{ mb: 1 }}>
-              Correct! The answer is: {currentPair.german}
-            </Typography>
-            <Button variant="outlined" onClick={handleNext} sx={{ mt: 1 }}>
-              {currentWordIndex < currentPairs.length - 1 ? 'Next' : 'Finish Page'}
-            </Button>
-          </Box>
-        ) : (
-          <>
-            <Typography variant="subtitle1" color="error.main" sx={{ mt: 1 }}>
-              Incorrect. Try again!
-            </Typography>
-            {showAnswer && (
-              <Typography variant="subtitle2" color="info.main" sx={{ mt: 1 }}>
-                The correct answer is: {currentPair.german}
-              </Typography>
-            )}
-            <Button variant="contained" onClick={handleCheck} sx={{ mt: 1 }}>
-              Check Again
-            </Button>
-          </>
+        <TypingGameControls
+          hasAnswered={hasAnswered}
+          isCorrect={isCorrect}
+          muted={muted}
+          setMuted={setMuted}
+          onCheck={handleCheck}
+          onNext={handleNext}
+          onShowAnswer={() => setShowAnswer((v) => !v)}
+          showAnswer={showAnswer}
+          userInput={userInput}
+        />
+        {positiveMsg && isCorrect && (
+          <Typography
+            variant="h5"
+            sx={{ mb: 1, animation: `${correctAnim} 0.7s` }}
+            color="success.main"
+          >
+            {positiveMsg}
+          </Typography>
+        )}
+        {hasAnswered && isCorrect && (
+          <Typography variant="subtitle1" color="success.main" sx={{ mb: 1 }}>
+            Correct! The answer is: {currentPair.german}
+          </Typography>
+        )}
+        {hasAnswered && !isCorrect && (
+          <Typography variant="subtitle1" color="error.main" sx={{ mt: 1 }}>
+            Incorrect. Try again!
+          </Typography>
+        )}
+        {hasAnswered && showAnswer && !isCorrect && (
+          <Typography variant="subtitle2" color="info.main" sx={{ mt: 1 }}>
+            The correct answer is: {currentPair.german}
+          </Typography>
         )}
       </Paper>
     </Box>
